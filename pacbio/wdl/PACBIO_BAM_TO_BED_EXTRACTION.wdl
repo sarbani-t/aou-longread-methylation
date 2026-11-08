@@ -93,6 +93,6 @@ task pb_cpg_one {
     cpu: threads
     memory: "32G"
     disks: "local-disk ~{disk_gb} HDD"
-    preemptible: 3                             # number of retries the WDL is allowed to perform
+    preemptible: 3                             # attempts on preemptible machines before switching to a standard one
   }
 }
