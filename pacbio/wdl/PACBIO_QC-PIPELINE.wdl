@@ -146,7 +146,6 @@ result = {
 with open("~{chrom}_missingness.pkl", "wb") as f:
     pickle.dump(result, f)
 
-print(f"~{chrom}: mod_score overall={ms_overall}, coverage overall={cov_overall}")
 PYEOF
   >>>
 
@@ -226,11 +225,6 @@ result = {
 with open("genome_wide_missingness.pkl", "wb") as f:
     pickle.dump(result, f)
 
-ms_pct = 100 * ms_overall_na / ms_overall_total if ms_overall_total else 0
-cov_pct = 100 * cov_overall_na / cov_overall_total if cov_overall_total else 0
-print(f"mod_score genome-wide: {ms_overall_na}/{ms_overall_total} NA ({ms_pct:.3f}%)")
-print(f"coverage genome-wide: {cov_overall_na}/{cov_overall_total} NA ({cov_pct:.3f}%)")
-print(f"Samples tracked: mod_score={len(ms_sample_totals)}, coverage={len(cov_sample_totals)}")
 PYEOF
 
     gsutil -u YOUR_GOOGLE_PROJECT cp genome_wide_missingness.pkl "~{out_gs_dir}/genome_wide_missingness.pkl"
@@ -316,11 +310,6 @@ task process_chrom {
   command <<<
     set -euo pipefail
 
-    # progress log copied to the bucket at start, halfway and finish
-    PROGRESS_LOG="~{chrom}_progress.log"
-    echo "$(date -u '+%Y-%m-%d %H:%M:%S') ~{chrom} STARTED" > "$PROGRESS_LOG"
-    gsutil -u YOUR_GOOGLE_PROJECT cp "$PROGRESS_LOG" "~{progress_gs_dir}/~{chrom}.log" || true
-
     # keeping dark regions on this chromosome only
     grep -P "^~{chrom}\t" "~{dark_regions_bed}" > chrom_dark.bed || touch chrom_dark.bed
 
@@ -332,8 +321,6 @@ task process_chrom {
     CHUNK_SIZE=$(( (TOTAL_ROWS / ~{cpu}) + 1 ))
     tail -n +2 decompressed.tsv | split -l "$CHUNK_SIZE" -d -a 3 - chunks/rows_
     rm -f decompressed.tsv
-
-    NUM_CHUNKS=$(ls chunks/rows_* | wc -l)
 
     # per-chunk worker: 90% sample-presence filter, then dark-region overlap filter, then median imputation
     cat > merge_worker.pl << 'PERLEOF'
@@ -403,32 +390,6 @@ PERLEOF
     for chunk in chunks/rows_*; do
       perl merge_worker.pl chrom_dark.bed "$chunk" > "${chunk}.out" 2> "${chunk}.counts" &
     done
-    WORKER_PIDS=$!
-
-    # background monitor: logging HALFWAY once half the chunks are done
-    (
-      HALF=$(( (NUM_CHUNKS + 1) / 2 ))
-      LOGGED_HALF=0
-      for i in $(seq 1 200); do
-        DONE_COUNT=$(ls chunks/*.out 2>/dev/null | wc -l)
-        if [ "$DONE_COUNT" -ge "$HALF" ] && [ "$LOGGED_HALF" -eq 0 ]; then
-          echo "$(date -u '+%Y-%m-%d %H:%M:%S') ~{chrom} HALFWAY ($DONE_COUNT/$NUM_CHUNKS chunks done)" >> "$PROGRESS_LOG"
-          gsutil -u YOUR_GOOGLE_PROJECT cp "$PROGRESS_LOG" "~{progress_gs_dir}/~{chrom}.log" || true
-          LOGGED_HALF=1
-        fi
-        if [ "$DONE_COUNT" -ge "$NUM_CHUNKS" ]; then
-          break
-        fi
-        sleep 20
-      done
-    ) &
-    MONITOR_PID=$!
-
-    wait
-    kill "$MONITOR_PID" 2>/dev/null || true
-
-    echo "$(date -u '+%Y-%m-%d %H:%M:%S') ~{chrom} FINISHED" >> "$PROGRESS_LOG"
-    gsutil -u YOUR_GOOGLE_PROJECT cp "$PROGRESS_LOG" "~{progress_gs_dir}/~{chrom}.log" || true
 
     # joining chunks back into one matrix (chunks are in genomic order)
     cat header.tsv chunks/rows_*.out | gzip -c > "~{chrom}.mod_score.imputed.matrix.tsv.gz"
@@ -473,6 +434,39 @@ print(open('~{chrom}_summary.txt').read())
   }
 }
 
+# writing the per-chromosome CpG counts to one CSV
+task gather_summary {
+  input {
+    Array[String] summary_lines
+    String out_gs_dir
+  }
+
+  command <<<
+    set -euo pipefail
+
+    # dropped_dark_region counts only CpGs that had already passed the 90% sample-presence filter
+    echo "chrom,total_cpgs,dropped_missingness_90pct,dropped_dark_region,final_kept_cpgs,remaining_na_after_imputation" > summary.csv
+    printf '%s\n' ~{sep=" " summary_lines} >> summary.csv
+
+    cat summary.csv
+
+    gsutil -u YOUR_GOOGLE_PROJECT cp summary.csv "~{out_gs_dir}/qc_summary.csv"
+  >>>
+
+  output {
+    File summary_csv = "summary.csv"
+  }
+
+  runtime {
+    docker: "gcr.io/google.com/cloudsdktool/cloud-sdk:slim"
+    cpu: 1
+    memory: "4 GB"
+    disks: "local-disk 20 HDD"
+    preemptible: 0
+    maxRetries: 1
+  }
+}
+
 #########################################################################################
 ## Step III: SNP-CpG overlap removal ##
 #########################################################################################
@@ -485,9 +479,9 @@ workflow snp_cpg_full_pipeline {
         Int disk_size_gb
         Float maf_threshold                   # 0.01; compared against the allele frequency of .afreq
         Int window_bp                         # 5; bp added on each side of a CpG before checking for overlap
-        File pad_cpg_script                   # pacbio/scripts/pad_cpg.awk
-        File parse_variants_script            # pacbio/scripts/parse_variants.awk
-        File filter_rows_script               # pacbio/scripts/filter_rows.awk
+        File pad_cpg_script                   # add .awk script from: pacbio/scripts/pad_cpg.awk
+        File parse_variants_script            # add .awk script from: pacbio/scripts/parse_variants.awk
+        File filter_rows_script               # add .awk script from: pacbio/scripts/filter_rows.awk
     }
 
     # for each chromosome: finding CpGs near common variants, then removing them from the matrix
@@ -601,5 +595,28 @@ task filter_matrix {
 
     output {
         File filtered_matrix = "${chrom}.mod_score.final_filtered.matrix.tsv.gz"   # final methylation matrix
+    }
+}
+
+# writing per-chromosome SNP-CpG counts to one CSV
+task combine_summary {
+    input {
+        Array[File] summary_lines
+    }
+
+    command {
+        echo "chrom,total_cpgs,variants_maf_filtered,cpgs_dropped" > final_summary.csv
+        cat ${sep=' ' summary_lines} >> final_summary.csv
+    }
+
+    runtime {
+        docker: "staphb/bedtools:2.31.1"
+        cpu: 1
+        memory: "2 GB"
+        disks: "local-disk 5 HDD"
+    }
+
+    output {
+        File summary_csv = "final_summary.csv"
     }
 }
