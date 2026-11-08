@@ -168,13 +168,6 @@ task write_manifest {
 
 #########################################################################################
 
-# Merging per-chromosome bedgraphs into CpG x sample matrices (PacBio)
-# Two workflows run one after the other:
-##   Step II (pb_gather_and_union_by_chrom): for each chromosome, splitting samples into batches of 1,000 and merging each batch into a batch-level matrix  ##
-##   Step III (pb_merge_by_chrom): for each chromosome, merging all batch-level matrices into one matrix across all samples  ##
-# Methylation and coverage are kept as separate matrices throughout:
-#   methylation matrices: <chrom>.mod_score.merged.matrix.tsv.gz
-#   coverage matrices:    <chrom>.coverage.merged.matrix.tsv.gz
 # Rows are CpGs (chr, start, end), columns are samples, and CpGs not observed in a sample are NA
 # WDL allows one workflow per file, so to run, save each step as its own .wdl file
 # Replace YOUR_GOOGLE_PROJECT with your Google billing project
