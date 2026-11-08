@@ -14,7 +14,7 @@
 # Imputation (Step II) ran before the SNP-CpG filter (Step III). Imputation uses only each CpG's own values,
 # so removing CpGs afterwards does not change values at the CpGs that remain.
 # Final methylation matrices: <chrom>.mod_score.final_filtered.matrix.tsv.gz
-# Step III uses three awk scripts, kept in pacbio/scripts/: pad_cpg.awk, parse_variants.awk, filter_rows.awk
+# Step III uses three awk scripts, kept in pacbio/scripts/: PAD_CPG.awk, PARSE_VARIANTS.awk, FILTER_ROWS.awk
 # WDL allows one workflow per file. To run the WDL, save each step as its own .wdl file and pass the awk scripts as inputs
 # Replace YOUR_GOOGLE_PROJECT with your Google billing project
 
@@ -479,9 +479,9 @@ workflow snp_cpg_full_pipeline {
         Int disk_size_gb
         Float maf_threshold                   # 0.01; compared against the allele frequency of .afreq
         Int window_bp                         # 5; bp added on each side of a CpG before checking for overlap
-        File pad_cpg_script                   # add .awk script from: pacbio/scripts/pad_cpg.awk
-        File parse_variants_script            # add .awk script from: pacbio/scripts/parse_variants.awk
-        File filter_rows_script               # add .awk script from: pacbio/scripts/filter_rows.awk
+        File PAD_CPG_script                   # add .awk script from: pacbio/scripts/PAD_CPG.awk
+        File PARSE_VARIANTS_script            # add .awk script from: pacbio/scripts/PARSE_VARIANTS.awk
+        File FILTER_ROWS_script               # add .awk script from: pacbio/scripts/FILTER_ROWS.awk
     }
 
     # for each chromosome: finding CpGs near common variants, then removing them from the matrix
@@ -494,8 +494,8 @@ workflow snp_cpg_full_pipeline {
                 disk_gb = disk_size_gb,
                 maf_threshold = maf_threshold,
                 window_bp = window_bp,
-                pad_cpg_script = pad_cpg_script,
-                parse_variants_script = parse_variants_script
+                PAD_CPG_script = PAD_CPG_script,
+                PARSE_VARIANTS_script = PARSE_VARIANTS_script
         }
         call filter_matrix {
             input:
@@ -503,7 +503,7 @@ workflow snp_cpg_full_pipeline {
                 matrix_file = matrix_files[chrom],
                 droplist_file = generate_droplist.droplist,
                 disk_gb = disk_size_gb,
-                filter_rows_script = filter_rows_script
+                FILTER_ROWS_script = FILTER_ROWS_script
         }
     }
 
@@ -529,8 +529,8 @@ task generate_droplist {
         Int disk_gb
         Float maf_threshold
         Int window_bp
-        File pad_cpg_script
-        File parse_variants_script
+        File PAD_CPG_script
+        File PARSE_VARIANTS_script
     }
 
     command {
@@ -538,10 +538,10 @@ task generate_droplist {
 
         # CpG coordinates from the matrix, padded by window_bp on each side
         zcat ${matrix_file} | tail -n +2 | cut -f1-3 > cpg.bed
-        awk -v w=${window_bp} -f ${pad_cpg_script} cpg.bed > cpg_padded.bed
+        awk -v w=${window_bp} -f ${PAD_CPG_script} cpg.bed > cpg_padded.bed
 
         # common variants as BED intervals
-        zcat -f ${afreq_file} | tail -n +2 | awk -v maf=${maf_threshold} -f ${parse_variants_script} > variants.bed
+        zcat -f ${afreq_file} | tail -n +2 | awk -v maf=${maf_threshold} -f ${PARSE_VARIANTS_script} > variants.bed
 
         # padded CpG intervals that overlap any common variant (written as padded intervals)
         sort -k1,1 -k2,2n cpg_padded.bed > cpg_sorted.bed
@@ -575,14 +575,14 @@ task filter_matrix {
         File matrix_file
         File droplist_file
         Int disk_gb
-        File filter_rows_script
+        File FILTER_ROWS_script
     }
 
     command {
         set -euo pipefail
 
         # keeping the header and every row not listed in the padded droplist
-        zcat ${matrix_file} | awk -f ${filter_rows_script} ${droplist_file} - | gzip > ${chrom}.mod_score.final_filtered.matrix.tsv.gz
+        zcat ${matrix_file} | awk -f ${FILTER_ROWS_script} ${droplist_file} - | gzip > ${chrom}.mod_score.final_filtered.matrix.tsv.gz
     }
 
     runtime {
