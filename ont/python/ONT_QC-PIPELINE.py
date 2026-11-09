@@ -41,9 +41,9 @@ def run_missingness(chrom):
     cpgout = f"/tmp/chr{chrom}_cpg_missingness_meth.txt"
     sampout = f"/tmp/chr{chrom}_sample_missingness.txt"
 
-    # streaming the matrix through miss_all.awk (writes per-CpG and per-sample files)
+    # streaming the matrix through MISS_ALL.awk (writes per-CpG and per-sample files)
   
-    cmd = f"gsutil -u {GOOGLE_PROJECT} cat '{matrix}' | zcat | awk -F'\\t' -v cpgout='{cpgout}' -v sampout='{sampout}' -f {SCRIPTS}/miss_all.awk"
+    cmd = f"gsutil -u {GOOGLE_PROJECT} cat '{matrix}' | zcat | awk -F'\\t' -v cpgout='{cpgout}' -v sampout='{sampout}' -f {SCRIPTS}/MISS_ALL.awk"
     subprocess.run(cmd, shell=True, check=True, stdout=log, stderr=log)
 
     subprocess.run(["gsutil", "-u", GOOGLE_PROJECT, "cp", cpgout, f"{MISS_DIR}/"], stdout=log, stderr=log, check=True)
@@ -99,8 +99,8 @@ def run_qc(chrom):
         # the keep list holds original CpG start positions
       
         subprocess.run(["gsutil", "-u", GOOGLE_PROJECT, "cp", f"{AFREQ_DIR}/chr{chrom}.afreq", p + "pb.afreq"], check=True, stdout=log, stderr=log)
-        subprocess.run(f"awk -F'\\t' -v maf={MAF} -f {SCRIPTS}/pad_var.awk {p}pb.afreq | sort -k1,1 -k2,2n > {p}pbvar.bed", shell=True, check=True, stdout=log, stderr=log)
-        subprocess.run(f"awk -F'\\t' -f {SCRIPTS}/pad5.awk {p}s3.bed | sort -k1,1 -k2,2n > {p}s3_padded.bed", shell=True, check=True, stdout=log, stderr=log)
+        subprocess.run(f"awk -F'\\t' -v maf={MAF} -f {SCRIPTS}/PAD_VAR.awk {p}pb.afreq | sort -k1,1 -k2,2n > {p}pbvar.bed", shell=True, check=True, stdout=log, stderr=log)
+        subprocess.run(f"awk -F'\\t' -f {SCRIPTS}/PAD5.awk {p}s3.bed | sort -k1,1 -k2,2n > {p}s3_padded.bed", shell=True, check=True, stdout=log, stderr=log)
         subprocess.run(f"bedtools intersect -a {p}s3_padded.bed -b {p}pbvar.bed -v | cut -f4 > {p}keeplist.txt", shell=True, check=True, stdout=log, stderr=log)
         n_kept = int(subprocess.run(f"wc -l < {p}keeplist.txt", shell=True, capture_output=True, text=True).stdout.strip())
         n_snp = n_s3 - n_kept
@@ -108,7 +108,7 @@ def run_qc(chrom):
         # keeping only CpGs in the keep list
       
         outfile = p + "qc_filtered.matrix.tsv.gz"
-        cmd = f"gsutil -u {GOOGLE_PROJECT} cat '{matrix}' | zcat | awk -F'\\t' -v OFS='\\t' -v keepfile='{p}keeplist.txt' -f {SCRIPTS}/filter.awk | gzip > {outfile}"
+        cmd = f"gsutil -u {GOOGLE_PROJECT} cat '{matrix}' | zcat | awk -F'\\t' -v OFS='\\t' -v keepfile='{p}keeplist.txt' -f {SCRIPTS}/FILTER.awk | gzip > {outfile}"
         subprocess.run(cmd, shell=True, check=True, stdout=log, stderr=log)
         subprocess.run(["gsutil", "-u", GOOGLE_PROJECT, "cp", outfile, f"{QC_DIR}/chr{chrom}.mod_score.qc_filtered.matrix.tsv.gz"], check=True, stdout=log, stderr=log)
 
@@ -156,7 +156,7 @@ def run_impute(chrom):
 
         # replacing NA with each CpG's median across samples
       
-        cmd = f"gsutil -u {GOOGLE_PROJECT} cat '{infile}' | zcat | awk -F'\\t' -v OFS='\\t' -f {SCRIPTS}/impute.awk | gzip > {outfile}"
+        cmd = f"gsutil -u {GOOGLE_PROJECT} cat '{infile}' | zcat | awk -F'\\t' -v OFS='\\t' -f {SCRIPTS}/IMPUTE.awk | gzip > {outfile}"
         subprocess.run(cmd, shell=True, check=True, stdout=log, stderr=log)
         subprocess.run(["gsutil", "-u", GOOGLE_PROJECT, "cp", outfile, f"{IMPUTED_DIR}/chr{chrom}.mod_score.imputed.matrix.tsv.gz"], check=True, stdout=log, stderr=log)
         os.remove(outfile)
