@@ -9,6 +9,7 @@
 # Uses three awk scripts per-step, kept in ONT/scripts/: PAIR.awk, SUM.awk, COMBINE_SUMS.awk
 # WDL allows one workflow per file. To run the WDL, save each step as its own .wdl file and pass the awk scripts as inputs
 
+version 1.0
 
 #########################################################################################
 ## Step I: pairing forward- and reverse-strand records per sample ##
