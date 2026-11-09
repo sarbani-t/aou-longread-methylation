@@ -1,0 +1,185 @@
+# Initializing the environment
+```{bash}
+# All steps were run in the All of Us Researcher Workbench 2.0 (Controlled Tier).
+# WDL workflows were submitted through the Workbench workflow app (Cromwell), one workflow per submission;
+# files that contain more than one workflow are split into one .wdl per workflow before submission.
+# Python, R and bash scripts were run from a Workbench JupyterLab terminal, from the repository root.
+
+REPO=~/aou-longread-methylation
+cd ${REPO}
+```
+
+#################
+#    PACBIO     #
+#################
+
+# pacbio: Extraction into BED files, merging into matrices and QC pipeline
+
+# Extracting CpG methylation from PacBio BAMs with pb-CpG-tools v2.3.2
+```{bash}
+# one combined (both strands) BED per sample: model pileup, de novo CpG sites, minimum MAPQ 10, minimum coverage 4
+# submitting pacbio/wdl/PACBIO_BAM_TO_BED_EXTRACTION.wdl (workflow: aou_pb_cpg_v9_GRCh38)
+```
+
+# Building per-chromosome methylation and coverage matrices
+```{bash}
+# submitting pacbio/wdl/PACBIO_MERGED-MATRICES.wdl in three steps
+## 1. splitting each sample's BED into per-chromosome methylation and coverage bedgraphs (workflow: pb_split_bedgraphs)
+## 2. merging samples in batches of 1,000 for each chromosome (workflow: pb_gather_and_union_by_chrom)
+## 3. merging batch matrices into one methylation and one coverage matrix per chromosome (workflow: pb_merge_by_chrom)
+```
+
+# Performing CpG quality control
+```{bash}
+# submitting pacbio/wdl/PACBIO_QC-PIPELINE.wdl in three steps
+## 1. summarizing missingness per sample and per chromosome (workflow: pb_missingness_qc)
+## 2. applying the 90% sample-presence and dark-region filters, then median imputation (workflow: pb_retain_darkfilter_impute)
+## 3. removing CpGs within 5 bp of a common SNP (workflow: snp_cpg_full_pipeline)
+### awk inputs: pacbio/scripts/PAD_CPG.awk, pacbio/scripts/PARSE_VARIANTS.awk, pacbio/scripts/FILTER_ROWS.awk
+```
+
+#################
+#      ONT      #
+#################
+
+# ont: Extraction into BED files, merging into matrices and QC pipeline
+
+# Extracting CpG methylation from ONT BAMs with modkit v0.6.4
+```{bash}
+# reference CpG sites with both strands combined, for 5mC-only and joint 5mC + 5hmC basecalling groups
+# submitting ont/wdl/ONT_BAM_TO_BED_EXTRACTION.wdl (workflow: ont_modkit_bed_bw_full)
+```
+
+# Building per-chromosome methylation and coverage matrices
+```{bash}
+# submitting ont/wdl/ONT_MERGED-MATRICES.wdl in two steps
+## 1. splitting each sample's 5mC BED by chromosome (workflow: ont_merge_5mc_by_chrom)
+## 2. merging all samples into one methylation and one coverage matrix per chromosome (workflow: ont_final_merge_5mc)
+### awk input: ont/scripts/ONT_MERGE.awk
+```
+
+# Calculating strand bias (SB) and fraction of reliable reads (FRR) for ONT-QC
+```{bash}
+# randomly selecting 500 ONT samples (seed 42) and building matching BAM, BAI and sample ID lists
+python ont/python/SELECT_SB-FRR_SAMPLES.py
+
+# re-running modkit on the 500 samples without combining strands
+# submitting ont/wdl/ONT_BEDS_STRAND-RETAINED.wdl (workflow: ont_modkit_bed_5mc_stranded)
+
+# submitting ont/wdl/ONT_SB-FRR_CALCULATIONS.wdl in three steps
+## 1. pairing forward- and reverse-strand records within each sample (workflow: ont_sb_frr; awk: ont/scripts/PAIR.awk)
+## 2. summing strand-level counts across samples in batches (workflow: ont_sb_frr_batches; awk: ont/scripts/SUM.awk)
+## 3. combining batches and calculating SB and FRR at each CpG (workflow: ont_sb_frr_combine; awk: ont/scripts/COMBINE_SUMS.awk)
+```
+
+# Performing CpG quality control and imputation
+```{bash}
+# missingness, then SB/FRR, 90% sample-presence, dark-region and SNP-CpG filters, then median imputation
+# awk: ont/scripts/MISS_ALL.awk, PAD_VAR.awk, PAD5.awk, FILTER.awk, IMPUTE.awk
+python ont/python/ONT_QC-PIPELINE.py
+```
+
+#########################
+#  Downstream analyses  #
+#########################
+
+#downstream_analysis: PCA and Epigenetic Clock Validations for PacBio and ONT; PacBio-ONT Concordance
+
+```{bash}
+# PCA, sources of variation, PacBio-ONT concordance and epigenetic clock validations are in ./downstream_analysis,
+# organized by file type: ./wdl (workflows), ./python, ./R, ./bash and ./scripts (awk).
+```
+
+#################
+#      PCA      #
+#################
+
+# Performing PCA on the 1M most variable PacBio CpGs
+```{bash}
+# calculating per-CpG variance across samples with complete age and ancestry data
+# submitting downstream_analysis/wdl/PACBIO_PCA.wdl (workflow: compute_variance_wf; awk: downstream_analysis/scripts/PACBIO_VARIANCE.awk)
+
+# selecting the 1M most variable CpGs and plotting the per-CpG SD distribution
+python downstream_analysis/python/PACBIO_PCA_TOP-1M_CPGS.py
+
+# extracting the selected CpGs from each chromosome
+# submitting downstream_analysis/wdl/PACBIO_PCA.wdl (workflow: extract_matrix_wf; awk: downstream_analysis/scripts/PACBIO_EXTRACT_TOP-CPGS.awk)
+
+# joining the 22 chromosomes into one matrix
+bash downstream_analysis/bash/PACBIO_PCA_CONCAT.sh
+
+# computing the top 50 PCs from the sample x sample cross-product matrix
+# submitting downstream_analysis/wdl/PACBIO_PCA.wdl (workflow: pca_only_wf; R script: downstream_analysis/R/PACBIO_PCA.R)
+
+# plotting variance explained by the top 50 PCs
+python downstream_analysis/python/PACBIO_PCA_VARIANCE_EXPLAINED.py
+```
+
+# Performing PCA on the 1M most variable ONT CpGs
+```{bash}
+# calculating per-CpG variance across all ONT samples
+bash downstream_analysis/bash/ONT_PCA_VARIANCE.sh
+
+# selecting the 1M most variable CpGs
+python downstream_analysis/python/ONT_PCA_TOP-1M-CPGS.py
+
+# building the top 1M CpG x sample matrix
+bash downstream_analysis/bash/ONT_PCA_EXTRACT.sh
+
+# computing the top 50 PCs with prcomp
+mkdir -p ~/ont_imp/pca && cd ~/ont_imp/pca
+Rscript ${REPO}/downstream_analysis/R/ONT_PCA.R 1000000 1M_ONT_PCA
+cd ${REPO}
+```
+
+# Examining sources of variation in the PCs in samples with white blood cell counts
+```{bash}
+# regressing each of the top 10 PCs jointly on technical, biological and WBC covariates (lymphocyte excluded),
+# plotting partial R2 heatmaps and PC scatter plots
+python downstream_analysis/python/PACBIO_PCA_COVARIATE-ANALYSIS_SCATTERS.py
+python downstream_analysis/python/ONT_PCA_COVARIATE-ANALYSIS_SCATTERS.py
+```
+
+#################
+#    Clocks     #
+#################
+
+# Estimating epigenetic age with array-trained clocks (pyaging)
+```{bash}
+# PacBio: building the clock CpG list, extracting clock CpGs, predicting age, calculating r and MAE
+python downstream_analysis/python/PACBIO_EPIGENETIC_CLOCK_VALIDATIONS.py
+
+# ONT: predicting age with the same clocks from the imputed ONT matrices
+python downstream_analysis/python/ONT_EPIGENETIC_CLOCK_VALIDATIONS.py
+
+# comparing clock performance across coverage bins, PacBio vs ONT
+python downstream_analysis/python/EPIGENETIC_CLOCKS_BY_COVERAGE.py
+```
+
+#################
+#  Concordance  #
+#################
+
+# Assessing PacBio-ONT concordance in participants sequenced on both platforms
+```{bash}
+# identifying overlapping participants, extracting PacBio non-imputed values (writes and uses pb_overlap_missingness.wdl and .awk),
+# calculating per-sample and per-CpG r, mean-centered r, Bland-Altman agreement, per-CpG r by variance decile
+# and mean-centered r against coverage on each platform
+python downstream_analysis/python/PACBIO-ONT_CONCORDANCE.py
+```
+
+#################
+#  Sensitivity  #
+#################
+
+# Comparing our PacBio estimates with AoU haplotype-resolved methylation files
+```{bash}
+# selecting 100 participants randomly (seed=42), aggregating AoU hap1 and hap2 files, building matrices, applying identical QC,
+# assessing agreement at shared CpGs and plotting
+python sensitivity_analysis/python/COMPARISON_WITH_AOU-PHASED_PACBIO_FILES.py
+```
+
+# Checking dark-region CpGs on chr21 against the 90% sample-presence filter for PacBio 
+```{bash}
+python sensitivity_analysis/python/CHR-21_DARK-REGION_OVERLAP_CHECK.py
+```
