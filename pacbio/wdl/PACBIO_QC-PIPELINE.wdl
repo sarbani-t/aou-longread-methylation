@@ -41,6 +41,7 @@ workflow pb_missingness_qc {
   }
 
   # counting missing values per chromosome
+
   scatter (chrom in chroms) {
     call chrom_missingness {
       input:
@@ -54,6 +55,7 @@ workflow pb_missingness_qc {
   }
 
   # adding up the per-chromosome counts into genome-wide totals
+
   call aggregate_missingness {
     input:
       chrom_pickles = chrom_missingness.chrom_pickle,
@@ -67,6 +69,7 @@ workflow pb_missingness_qc {
 }
 
 # counting NA values per sample and overall for one chromosome
+
 task chrom_missingness {
   input {
     String chrom
@@ -81,6 +84,7 @@ task chrom_missingness {
     set -euo pipefail
 
     # methylation matrix: NA count and total per sample column, plus overall (run in background)
+
     (
       zcat "~{modscore_matrix}" | perl -F'\t' -lane '
         if ($. == 1) { for my $i (3..$#F) { $header[$i] = $F[$i] } next }
@@ -99,6 +103,7 @@ task chrom_missingness {
     ) &
 
     # coverage matrix: same counts (run in parallel)
+
     (
       zcat "~{coverage_matrix}" | perl -F'\t' -lane '
         if ($. == 1) { for my $i (3..$#F) { $header[$i] = $F[$i] } next }
@@ -119,6 +124,7 @@ task chrom_missingness {
     wait
 
     # saving both sets of counts for this chromosome
+
     python3 - << 'PYEOF'
 import pickle
 
@@ -164,6 +170,7 @@ PYEOF
 }
 
 # combining per-chromosome counts into genome-wide and per-sample totals
+
 task aggregate_missingness {
   input {
     Array[File] chrom_pickles
@@ -267,6 +274,7 @@ workflow pb_retain_darkfilter_impute {
   }
 
   # filtering and imputing each chromosome
+
   scatter (chrom in chroms) {
     call process_chrom {
       input:
@@ -282,6 +290,7 @@ workflow pb_retain_darkfilter_impute {
   }
 
   # combining per-chromosome CpG counts into one table
+
   call gather_summary {
     input:
       summary_lines = process_chrom.summary_line,
@@ -295,6 +304,7 @@ workflow pb_retain_darkfilter_impute {
 }
 
 # filtering and imputing one chromosome's methylation matrix
+
 task process_chrom {
   input {
     String chrom
@@ -311,9 +321,11 @@ task process_chrom {
     set -euo pipefail
 
     # keeping dark regions on this chromosome only
+
     grep -P "^~{chrom}\t" "~{dark_regions_bed}" > chrom_dark.bed || touch chrom_dark.bed
 
     # splitting the matrix rows into one chunk per CPU so chunks can be processed in parallel
+
     mkdir -p chunks
     zcat "~{modscore_matrix}" > decompressed.tsv
     head -1 decompressed.tsv > header.tsv
@@ -323,12 +335,14 @@ task process_chrom {
     rm -f decompressed.tsv
 
     # per-chunk worker: 90% sample-presence filter, then dark-region overlap filter, then median imputation
+
     cat > merge_worker.pl << 'PERLEOF'
 #!/usr/bin/perl
 use strict;
 use warnings;
 
 # reading dark-region start and end positions for this chromosome
+
 my $dark_file = shift @ARGV;
 my @dark;
 open(my $fh, "<", $dark_file) or die "Cannot open $dark_file: $!";
@@ -351,6 +365,7 @@ while (my $line = <>) {
     $total++;
 
     # 90% sample-presence filter: dropping CpGs missing in more than 10% of samples
+
     my $n = $#F - 2;
     my $na = 0;
     for my $i (3..$#F) { $na++ if $F[$i] eq "NA"; }
@@ -360,6 +375,7 @@ while (my $line = <>) {
 
     # dark-region overlap filter: only CpGs that passed the presence filter reach this point,
     # so $dropped_dark counts CpGs that passed the presence filter but sit in a dark region
+
     my $pos = $F[1];
     my $in_dark = 0;
     for my $d (@dark) {
@@ -387,17 +403,20 @@ print STDERR "COUNTS\t$total\t$dropped_missing\t$dropped_dark\t$imputed_count\t$
 PERLEOF
 
     # running all chunks in parallel
+
     for chunk in chunks/rows_*; do
       perl merge_worker.pl chrom_dark.bed "$chunk" > "${chunk}.out" 2> "${chunk}.counts" &
     done
 
     # joining chunks back into one matrix (chunks are in genomic order)
+
     cat header.tsv chunks/rows_*.out | gzip -c > "~{chrom}.mod_score.imputed.matrix.tsv.gz"
 
     gsutil -u YOUR_GOOGLE_PROJECT cp "~{chrom}.mod_score.imputed.matrix.tsv.gz" \
       "~{out_gs_dir}/~{chrom}.mod_score.imputed.matrix.tsv.gz"
 
     # summing per-chunk counts into chromosome totals
+
     python3 -c "
 import glob
 total = dropped_missing = dropped_dark = imputed = remaining_na = 0
@@ -435,6 +454,7 @@ print(open('~{chrom}_summary.txt').read())
 }
 
 # writing the per-chromosome CpG counts to one CSV
+
 task gather_summary {
   input {
     Array[String] summary_lines
@@ -445,6 +465,7 @@ task gather_summary {
     set -euo pipefail
 
     # dropped_dark_region counts only CpGs that had already passed the 90% sample-presence filter
+
     echo "chrom,total_cpgs,dropped_missingness_90pct,dropped_dark_region,final_kept_cpgs,remaining_na_after_imputation" > summary.csv
     printf '%s\n' ~{sep=" " summary_lines} >> summary.csv
 
@@ -485,6 +506,7 @@ workflow snp_cpg_full_pipeline {
     }
 
     # for each chromosome: finding CpGs near common variants, then removing them from the matrix
+
     scatter (chrom in chromosomes) {
         call generate_droplist {
             input:
@@ -508,6 +530,7 @@ workflow snp_cpg_full_pipeline {
     }
 
     # combining per-chromosome counts into one table
+
     call combine_summary {
         input:
             summary_lines = generate_droplist.summary_line
@@ -521,6 +544,7 @@ workflow snp_cpg_full_pipeline {
 }
 
 # listing CpGs whose padded interval overlaps a common variant
+
 task generate_droplist {
     input {
         String chrom
@@ -537,13 +561,16 @@ task generate_droplist {
         set -euo pipefail
 
         # CpG coordinates from the matrix, padded by window_bp on each side
+
         zcat ${matrix_file} | tail -n +2 | cut -f1-3 > cpg.bed
         awk -v w=${window_bp} -f ${PAD_CPG_script} cpg.bed > cpg_padded.bed
 
         # common variants as BED intervals
+
         zcat -f ${afreq_file} | tail -n +2 | awk -v maf=${maf_threshold} -f ${PARSE_VARIANTS_script} > variants.bed
 
         # padded CpG intervals that overlap any common variant (written as padded intervals)
+
         sort -k1,1 -k2,2n cpg_padded.bed > cpg_sorted.bed
         sort -k1,1 -k2,2n variants.bed > variants_sorted.bed
         bedtools intersect -a cpg_sorted.bed -b variants_sorted.bed -u > ${chrom}_cpgs_to_drop.bed
@@ -569,6 +596,7 @@ task generate_droplist {
 }
 
 # removing the droplist CpGs from the matrix
+
 task filter_matrix {
     input {
         String chrom
@@ -582,6 +610,7 @@ task filter_matrix {
         set -euo pipefail
 
         # keeping the header and every row not listed in the padded droplist
+
         zcat ${matrix_file} | awk -f ${FILTER_ROWS_script} ${droplist_file} - | gzip > ${chrom}.mod_score.final_filtered.matrix.tsv.gz
     }
 
@@ -599,6 +628,7 @@ task filter_matrix {
 }
 
 # writing per-chromosome SNP-CpG counts to one CSV
+
 task combine_summary {
     input {
         Array[File] summary_lines
