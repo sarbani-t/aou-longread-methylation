@@ -3,7 +3,7 @@
 # ONT PCA Step I: per-CpG variance across all ONT samples, per chromosome, from the imputed matrices
 # Replace the bucket paths with your own
 
-IMP_DIR="gs://<your-bucket>/<ont-after-imputation>"     # chr<N>.mod_score.imputed.matrix.tsv.gz from ONT_QC_PIPELINE.py
+IMP_DIR="gs://<your-bucket>/<ont-after-imputation>"     # chr<N>.mod_score.imputed.matrix.tsv.gz from ont/python/ONT_QC_PIPELINE.py
 OUT_DIR="gs://<your-bucket>/<ont-variance>"
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 WORK=~/ont_imp
@@ -12,7 +12,7 @@ WORK=~/ont_imp
 
 mkdir -p $WORK/var
 gcloud storage cp --billing-project=$GOOGLE_CLOUD_PROJECT "$IMP_DIR/chr*.mod_score.imputed.matrix.tsv.gz" $WORK/
-cp "$SCRIPTS/ont_variance.awk" $WORK/var.awk
+cp "$SCRIPTS/../scripts/ONT_VARIANCE.awk" $WORK/VAR.awk
 cd $WORK
 
 # variance per CpG, 8 chromosomes at a time
