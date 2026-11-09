@@ -5,8 +5,8 @@
 # Step III  - combining: adding up batch totals and calculating SB and FRR at each CpG
 # SB  = |forward methylation rate - reverse methylation rate|, where each rate = 5mC calls / valid calls on that strand
 # FRR = valid calls / (valid calls + failed calls), across both strands
-# Output: sb_frr_pooled.tsv.gz (chrom, start, strand_bias, frr), used by ONT/scripts/ONT_QC-PIPELINE.py
-# Uses three awk scripts per-step, kept in ONT/scripts/: PAIR.awk, SUM.awk, COMBINE_SUMS.awk
+# Output: sb_frr_pooled.tsv.gz (chrom, start, strand_bias, frr), used by ontpython/ONT_QC-PIPELINE.py
+# Uses three awk scripts per-step, kept in ont/scripts/: PAIR.awk, SUM.awk, COMBINE_SUMS.awk
 # WDL allows one workflow per file. To run the WDL, save each step as its own .wdl file and pass the awk scripts as inputs
 
 version 1.0
@@ -19,7 +19,7 @@ workflow ont_sb_frr {
   input {
     File manifest                   # paths to the 500 stranded BEDs, one per line
     String out_gs_dir               # output folder
-    File pair_awk                   # ONT/scripts/PAIR.awk
+    File pair_awk                   # ont/scripts/PAIR.awk
   }
 
   Array[String] beds = read_lines(manifest)
@@ -68,7 +68,7 @@ task per_sample {
 workflow ont_sb_frr_batches {
   input {
     Array[Array[File]] batches      # per-sample files from Step I, grouped into batches
-    File sum_awk                    # ONT/scripts/SUM.awk
+    File sum_awk                    # ont/scripts/SUM.awk
     String out_gs_dir               # output folder
   }
 
@@ -123,7 +123,7 @@ task sum_batch {
 workflow ont_sb_frr_combine {
   input {
     Array[File] batch_partials      # per-batch sums from Step II
-    File combine_awk                # ONT/scripts/COMBINE_SUMS.awk
+    File combine_awk                # ont/scripts/COMBINE_SUMS.awk
     String out_gs_dir               # output folder
   }
 
