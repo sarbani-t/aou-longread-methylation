@@ -1,5 +1,6 @@
 ## SELECT_SBFRR_SAMPLES.py ##
 # We use this to randomly select 500 ONT samples (seed 42) for strand retained BED extraction, and building matching BAM, BAI and ID lists
+# This script generates the input for the WDL in aou-longread-methylation/ont/wdl/ONT_SB-FRR_CALCULATIONS.wdl
 # Replace YOUR_GOOGLE_PROJECT and the bucket paths with your own
 
 import os
