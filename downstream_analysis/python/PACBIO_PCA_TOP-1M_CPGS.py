@@ -1,5 +1,5 @@
-# pb_pca_select_top_cpgs.py
-# Used in: Downstream_analysis/wdl/pb_pca.wdl, Step II (selection)
+## PACBIO_PCA_TOP-1M_CPGS.py ##
+# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl, Step II (selection)
 # Removing CpGs that fall inside SNP-CpG droplist intervals, selecting the 1M CpGs with the highest variance,
 # plotting the per-CpG SD distribution with the top-1M cutoff, and writing per-chromosome lists of the selected CpGs
 # Replace the bucket paths with your own
@@ -15,7 +15,7 @@ so = {"requester_pays": True, "project": GP}
 chroms = [f"chr{i}" for i in range(1, 23)]
 
 VAR_DIR = "gs://<your-bucket>/<pca-variance-tables>"          # <chr>.var.tsv.gz from Step I
-DROP_DIR = "gs://<your-bucket>/<snp-cpg-droplists>"           # <chr>_cpgs_to_drop.bed from PB_QC_PIPELINE Step III
+DROP_DIR = "gs://<your-bucket>/<snp-cpg-droplists>"           # <chr>_cpgs_to_drop.bed from PACBIO_QC_PIPELINE Step III
 PLOT_DIR = "gs://<your-bucket>/<plots>"
 
 # removing CpGs whose start falls inside any droplist interval
