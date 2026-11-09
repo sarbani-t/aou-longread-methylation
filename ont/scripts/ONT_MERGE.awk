@@ -1,5 +1,5 @@
 ## ONT_MERGE.awk ##
-# Used in: ONT/wdl/ONT_MERGED-MATRICES.wdl, Step II (final merge), task merge_chr
+# Used in: ont/wdl/ONT_MERGED-MATRICES.wdl, Step II (final merge), task merge_chr
 # Streaming merge of all samples' per-chromosome files into one methylation and one coverage matrix
 # Input: local_names.txt, created by the merge_chr task in ONT_MERGED-MATRICES.wdl, listing per-sample files (chr, start, end, methylation, coverage) in manifest order 
 # Output: ms.tsv (methylation) and cov.tsv (coverage), without headers; NA where a sample has no value at a CpG
