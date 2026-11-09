@@ -123,14 +123,14 @@ rm -rf $d
 
 # one BED -> per-chromosome files: start, sample index, mod_score, cov (cc = coverage column)
 
-split_awk = r'''BEGIN { FS = OFS = "\t" }
+SPLIT_awk = r'''BEGIN { FS = OFS = "\t" }
 /^#/ { next }
 $1 ~ /^chr([1-9]|1[0-9]|2[0-2])$/ { print $2, i, $4, $cc > (d "/" $1 ".tsv") }
 '''
 
 # position-sorted stream (start, idx, mod, cov) -> one row per CpG in both matrices, NA where a sample has no call
 
-merge_matrix_awk = r'''BEGIN {
+MERGE_MATRIX_awk = r'''BEGIN {
   FS = OFS = "\t"
   mcmd = "gzip > " mo; ccmd = "gzip > " co
   getline h < hf; print h | mcmd; print h | ccmd
@@ -151,7 +151,7 @@ END { if (NR) flush(); print rows + 0 > rf; close(mcmd); close(ccmd) }
 
 # 90% presence: dropping CpGs missing in more than 10% of samples (header written to hf)
 
-miss_awk = r'''BEGIN { FS = OFS = "\t" }
+MISS_awk = r'''BEGIN { FS = OFS = "\t" }
 NR == 1 { print > hf; next }
 {
   na = 0
@@ -162,13 +162,13 @@ NR == 1 { print > hf; next }
 
 # keeping the header and coverage rows whose start is in the QC'd CpG list
 
-keep_rows_awk = r'''BEGIN { FS = OFS = "\t" }
+KEEP_ROWS_awk = r'''BEGIN { FS = OFS = "\t" }
 NR == FNR { k[$2] = 1; next }
 FNR == 1 || ($2 in k)
 '''
 
-for name, text in [("agg_aou.sh", agg_aou_sh), ("split.awk", split_awk), ("merge_matrix.awk", merge_matrix_awk),
-                   ("miss.awk", miss_awk), ("keep_rows.awk", keep_rows_awk)]:
+for name, text in [("AGG_AOU.sh", AGG_AOU_sh), ("SPLIT.awk", SPLIT_awk), ("MERGE_MATRIX.awk", MERGE_MATRIX_awk),
+                   ("MISS.awk", MISS_awk), ("KEEP_ROWS.awk", KEEP_ROWS_awk)]:
     open(f"{H}/{name}", "w").write(text)
 
 
@@ -203,7 +203,7 @@ def split(k, i, rid, path, cc):
     d = f"{W}/{k}/{rid}"; os.makedirs(d, exist_ok=True)
     for c in CHR: open(f"{d}/{c}.tsv", "w").close()
     rd = "| zcat " if path.endswith(".gz") else ""
-    bash(f'gcloud storage cat --billing-project={bp} "{path}" {rd}| awk -v i={i} -v cc={cc} -v d={d} -f {H}/split.awk')
+    bash(f'gcloud storage cat --billing-project={bp} "{path}" {rd}| awk -v i={i} -v cc={cc} -v d={d} -f {H}/SPLIT.awk')
     bash(f"for c in {' '.join(CHR)}; do LC_ALL=C sort -k1,1n -S 500M -o {d}/$c.tsv {d}/$c.tsv; done")
 
 def merge(k, c):
@@ -215,7 +215,7 @@ def merge(k, c):
     mo, co = f"{o}/{c}.mod_score.matrix.tsv.gz", f"{o}/{c}.coverage.matrix.tsv.gz"
     open(hf, "w").write("chr\tstart\tend\t" + "\t".join(ids) + "\n")
     bash(f"LC_ALL=C sort -m -k1,1n --batch-size=128 -T {o} {' '.join(files)} | "
-         f"awk -v n={len(ids)} -v c={c} -v hf={hf} -v rf={rf} -v mo={mo} -v co={co} -f {H}/merge_matrix.awk")
+         f"awk -v n={len(ids)} -v c={c} -v hf={hf} -v rf={rf} -v mo={mo} -v co={co} -f {H}/MERGE_MATRIX.awk")
     bash(f'gcloud storage cp -q --billing-project={bp} {mo} {co} "{OUT}/outputs/matrices_{k}/"')
     n = int(open(rf).read().strip())
     for f in files + [mo, co, hf, rf]: os.remove(f)
@@ -246,7 +246,7 @@ bash(f'gcloud storage cp -q --billing-project={bp} "{DARK}" {Q}/dark.bed')
 def variants(c):
     # common-variant BED per chromosome, built once for both sets
     bash(f'gcloud storage cat --billing-project={bp} "{AF}/{c}.afreq" | zcat -f | tail -n +2 | '
-         f'awk -v maf={MAF} -f {PB_SCRIPTS}/parse_variants.awk | sort -k1,1 -k2,2n > {Q}/var/{c}.bed')
+         f'awk -v maf={MAF} -f {PB_SCRIPTS}/PARSE_VARIANTS.awk | sort -k1,1 -k2,2n > {Q}/var/{c}.bed')
 
 def qc(k, c):
     d, src, dst = f"{Q}/{k}_{c}", f"{OUT}/outputs/matrices_{k}", f"{OUT}/outputs/qc_{k}"
@@ -254,13 +254,13 @@ def qc(k, c):
     total = rows[k][c]
 
     # 1. 90% sample-presence
-    bash(f'gcloud storage cat --billing-project={bp} "{src}/{c}.mod_score.matrix.tsv.gz" | zcat | awk -v hf={d}/header -f {H}/miss.awk > {d}/p1.tsv')
+    bash(f'gcloud storage cat --billing-project={bp} "{src}/{c}.mod_score.matrix.tsv.gz" | zcat | awk -v hf={d}/header -f {H}/MISS.awk > {d}/p1.tsv')
   
     # 2. dark regions overlap removal
     bash(f"bedtools intersect -a {d}/p1.tsv -b {Q}/dark.bed -v > {d}/p2.tsv")
   
     # 3. SNP-CpG: CpGs padded by WIN bp that overlap a common variant are removed
-    bash(f"cut -f1-3 {d}/p2.tsv | awk -v w={WIN} -f {PB_SCRIPTS}/pad_cpg.awk | sort -k1,1 -k2,2n > {d}/pad.bed && "
+    bash(f"cut -f1-3 {d}/p2.tsv | awk -v w={WIN} -f {PB_SCRIPTS}/PAD_CPG.awk | sort -k1,1 -k2,2n > {d}/pad.bed && "
          f"bedtools intersect -a {d}/pad.bed -b {Q}/var/{c}.bed -u > {d}/drop.bed && "
          f"bedtools intersect -a {d}/p2.tsv -b {d}/drop.bed -v > {d}/p3.tsv")
 
@@ -269,7 +269,7 @@ def qc(k, c):
     bash(f"cat {d}/header {d}/p3.tsv | gzip > {mo}")
     bash(f"cut -f1-3 {d}/p3.tsv > {d}/keep.bed && "
          f'gcloud storage cat --billing-project={bp} "{src}/{c}.coverage.matrix.tsv.gz" | zcat | '
-         f"awk -f {H}/keep_rows.awk {d}/keep.bed - | gzip > {co}")
+         f"awk -f {H}/KEEP_ROWS.awk {d}/keep.bed - | gzip > {co}")
     bash(f'gcloud storage cp -q --billing-project={bp} {mo} {co} "{dst}/"')
     r = [k, c, total, nrow(f"{d}/p1.tsv"), nrow(f"{d}/p2.tsv"), nrow(f"{d}/p3.tsv")]
     shutil.rmtree(d)
