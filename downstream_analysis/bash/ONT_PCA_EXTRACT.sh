@@ -7,7 +7,7 @@ OUT_DIR="gs://<your-bucket>/<ont-pca>"
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 WORK=~/ont_imp
 
-cp "$SCRIPTS/ont_extract_top_cpgs.awk" $WORK/ext.awk
+cp "$SCRIPTS/../scripts/ONT_EXTRACT_TOP-CPGS.awk" $WORK/ext.awk
 cd $WORK && mkdir -p ext tmp
 
 # checking that every chromosome has the same sample header (should print 1)
