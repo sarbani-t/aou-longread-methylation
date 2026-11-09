@@ -32,6 +32,7 @@ id_to_idx = {i: idx for idx, i in enumerate(ids_5mc_full)}
 sampled_bams = [bams_5mc_full[id_to_idx[i]] for i in sampled_ids_5mc]
 sampled_bais = [bais_5mc_full[id_to_idx[i]] for i in sampled_ids_5mc]
 
-# saving the selected IDs (contains participant IDs; keep inside the Workbench)
+# saving the selected IDs 
+
 with open("ont_5mc_500_sample_ids.txt", "w") as f:
     f.write("\n".join(sampled_ids_5mc))
