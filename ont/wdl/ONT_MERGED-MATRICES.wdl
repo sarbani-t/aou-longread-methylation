@@ -13,16 +13,14 @@ version 1.0
 #########################################################################################
 ## Step I: splitting per-sample BEDs by chromosome ##
 #########################################################################################
+# the original run of this workflow also included a merge task, which was replaced by Step II for the final matrices
 
 workflow ont_merge_5mc_by_chrom {
   input {
     String bed_base_gs            # folder with per-sample *.5mC.bed.gz files from modkit
-    String out_gs_dir             # output folder for matrices
     Array[String] chroms = ["chr1","chr2","chr3","chr4","chr5","chr6","chr7","chr8","chr9","chr10","chr11","chr12","chr13","chr14","chr15","chr16","chr17","chr18","chr19","chr20","chr21","chr22"]
     Int disk_scatter_gb = 450     # disk space per split task
-    Int disk_merge_gb = 3000      # disk space per merge task
     String mem_scatter = "8G"
-    String mem_merge = "96G"
   }
 
   # listing all 5mC BEDs in the folder
@@ -30,7 +28,7 @@ workflow ont_merge_5mc_by_chrom {
   call list_beds { input: bed_base_gs = bed_base_gs }
   Array[String] beds = read_lines(list_beds.bed_paths)
 
-  # for each chromosome: splitting every sample, then merging
+  # for each chromosome: splitting every sample
 
   scatter (chrom in chroms) {
     scatter (i in range(length(beds))) {
@@ -47,20 +45,12 @@ workflow ont_merge_5mc_by_chrom {
           memory = mem_scatter
       }
     }
-    call merge_chr {
-      input:
-        chrom = chrom,
-        sample_ids = chr_one_sample.sample_id_out,
-        files = chr_one_sample.chrom_tsv,
-        out_gs_dir = out_gs_dir,
-        disk_gb = disk_merge_gb,
-        memory = mem_merge
-    }
   }
 
   output {
-    Array[File] modscore_matrices = merge_chr.modscore_tsv_gz    # methylation matrices
-    Array[File] coverage_matrices = merge_chr.coverage_tsv_gz    # coverage matrices
+    # outer index = chromosome (same order as chroms), inner index = sample
+    # these paths are listed in the per-chromosome manifests used by Step II
+    Array[Array[File]] chrom_tsvs = chr_one_sample.chrom_tsv
   }
 }
 
