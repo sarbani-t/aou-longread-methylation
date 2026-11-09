@@ -5,7 +5,7 @@
 # Step-II - merge: for each chromosome, all samples' files are merged into one methylation matrix and one coverage matrix,
 #           with NA where a sample has no value at a CpG
 # Final matrices: <chrom>.mod_score.merged.matrix.tsv.gz (methylation) and <chrom>.coverage.merged.matrix.tsv.gz (coverage)
-# Step-II uses one awk script, kept in ONT/scripts/: ONT_MERGE.awk
+# Step-II uses one awk script, kept in ont/scripts/: ONT_MERGE.awk
 # WDL allows one workflow per file. To run the WDL, save each step as its own .wdl file and pass the awk script as an input
 
 version 1.0
