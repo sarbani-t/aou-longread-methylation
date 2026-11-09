@@ -1,5 +1,5 @@
 ## ONT_VARIANCE.awk ##
-# Used in: Downstream_analysis/scripts/ONT_PCA_VARIANCE.sh (ONT PCA Step I)
+# Used in: downstream_analysis/bash/ONT_PCA_VARIANCE.sh (ONT PCA Step I)
 # Calculating each CpG's sample variance across all ONT samples from one imputed matrix
 # Input: imputed methylation matrix (header + rows: chr, start, end, then one column per sample)
 # Output: chr, start, end, variance, number of missing values (checking as it should be 0 after imputation)
