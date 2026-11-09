@@ -1,6 +1,6 @@
 #!/bin/bash
 # PACBIO_PCA_CONCAT.sh
-# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl, Step IV (concatenation)
+# Used in: downstream_analysis/wdl/PACBIO_PCA.wdl, Step IV (concatenation)
 # Joining the 22 per-chromosome pieces from Step III into one matrix (one header, then all rows)
 # Replace job_dir with the folder holding the Step III outputs (shard-0 = chr1 ... shard-21 = chr22)
 
