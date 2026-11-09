@@ -1,5 +1,5 @@
 ## PACBIO_VARIANCE.awk ##
-# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl, Step I (variance), task compute_variance
+# Used in: downstream_analysis/wdl/PACBIO_PCA.wdl, Step I (variance), task compute_variance
 # Calculating each CpG's sample variance across the selected samples only
 # Input: one methylation matrix (header + rows); idxfile lists the column numbers of the selected samples, one per line
 # Output: chr, start, end, var
