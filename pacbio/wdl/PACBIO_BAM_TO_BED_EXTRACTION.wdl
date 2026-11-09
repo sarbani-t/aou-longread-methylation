@@ -4,6 +4,7 @@ version 1.0
 # Running pb-CpG-tools (v2.3.2) on each aligned, unphased BAM and writing one combined (both strands) CpG methylation BED per sample
 # Inputs: two text files listing BAM and BAI paths, one per line, in the same order
 # Outputs: .bed and .bw files per sample
+
 workflow aou_pb_cpg_v9_GRCh38 {
   input {
     File bam_list            # one BAM path per line
@@ -25,6 +26,7 @@ workflow aou_pb_cpg_v9_GRCh38 {
     File bai = bai_paths[i]
 
     # sample ID = BAM file name without the folder and the .bam extension
+
     String bam_file = sub(bam_paths[i], "^.*/", "")
     String sample_id = sub(bam_file, "\\.[Bb][Aa][Mm]$", "")
 
@@ -62,11 +64,13 @@ task pb_cpg_one {
 
     # linking the BAM and index under a clean sample name
     # (index linked under both .bam.bai and .bai so the tool finds it either way)
+
     ln -sf "~{bam}" "~{sample_id}.bam"
     ln -sf "~{bai}" "~{sample_id}.bam.bai" || true
     ln -sf "~{bai}" "~{sample_id}.bai" || true
 
     # model-based pileup, de novo CpG sites, both strands combined
+
     aligned_bam_to_cpg_scores \
       --bam "~{sample_id}.bam" \
       --output-prefix "~{sample_id}.GRCh38" \
