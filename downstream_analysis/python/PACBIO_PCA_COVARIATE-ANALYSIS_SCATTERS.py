@@ -20,7 +20,7 @@ from scipy import stats
 
 GOOGLE_PROJECT = os.environ.get("GOOGLE_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT")
 
-PCA_OUT = "gs://<your-bucket>/<pca-outputs>"                                          # pc_scores.csv from pb_pca.wdl Step V
+PCA_OUT = "gs://<your-bucket>/<pca-outputs>"                                          # pc_scores.csv from PACBIO_PCA.wdl Step V
 COV_FILE = "gs://<your-bucket>/<covariates>/covariates_final_PB-PCA.csv"              # age, sex, ancestry, center, platform, coverage
 DNA_FILE = "gs://<AoU-CDR-v9-long-read-folder>/lr_dna_extraction_method_cdrv9.tsv"    # AoU long-read DNA extraction methods
 AUX_FILE = "gs://<your-bucket>/<auxiliary>/pacbio_aux_dedup.csv"                      # one row per participant, with PacBio methylation caller (made from the All of Us provide auxiliary long-read file)
