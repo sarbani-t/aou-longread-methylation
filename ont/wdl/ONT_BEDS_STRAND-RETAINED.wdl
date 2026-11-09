@@ -1,4 +1,4 @@
-## Re-running modkit (v0.6.4) without combining strands on 500 randomly selected ONT samples (selected with ONT/python/SELECT_SBFRR_SAMPLES.py) ##
+## Re-running modkit (v0.6.4) without combining strands on 500 randomly selected ONT samples (selected with ont/python/SELECT_SBFRR_SAMPLES.py) ##
 # We need these strand-level counts to calculate Strand bias (SB) and Fraction of Reliable Reads (FRR) for ONT CpGs as the main ONT BEDs combine both strands.
 
 # Extraction of ONT-BED files with strand information retained using modkit pileup on each of the 500 BAMs, one record per CpG per strand
