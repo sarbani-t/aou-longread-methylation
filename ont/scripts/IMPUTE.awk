@@ -1,5 +1,5 @@
 ## IMPUTE.awk ##
-# Used in: ONT/scripts/ONT_QC-PIPELINE.py, Step III (imputation), function run_impute
+# Used in: ont/python/ONT_QC-PIPELINE.py, Step III (imputation), function run_impute
 # Replacing NA with the CpG's median across non-missing samples
 
 function med_sort(arr, n,    i, j, tmp) {
