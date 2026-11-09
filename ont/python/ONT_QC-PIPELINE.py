@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 GOOGLE_PROJECT = os.environ.get("GOOGLE_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT")
 
-SCRIPTS = "ONT/scripts"                                             # folder with the awk scripts
+SCRIPTS = "ont/scripts"                                             # folder with the awk scripts
 MERGED_DIR = "gs://<your-bucket>/<ont-merged-matrices>"             # chr<N>.mod_score.merged.matrix.tsv.gz from ONT_MERGED-MATRICES.wdl
 MISS_DIR = "gs://<your-bucket>/<ont-missingness>"                   # Step I output
 SBFRR_PATH = "gs://<your-bucket>/<ont-sb-frr>/sb_frr_pooled.tsv.gz" # from ONT_SB-FRR_CALCULATIONS.wdl
