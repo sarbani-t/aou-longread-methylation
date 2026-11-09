@@ -135,6 +135,7 @@ def run_qc(chrom):
 
 def combine_qc_summaries():
     # one CSV with CpGs removed at each filter, per chromosome
+    
     subprocess.run("echo 'chrom,total_cpgs,dropped_sbfrr,dropped_retention,dropped_dark,dropped_snp,final_kept' > /tmp/ont_qc_summary_all.csv", shell=True, check=True)
     for c in CHROMS:
         local = f"/tmp/chr{c}_sumcheck.csv"
