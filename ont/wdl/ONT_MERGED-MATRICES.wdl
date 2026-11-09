@@ -1,19 +1,18 @@
 ## Building CpG x sample matrices from per-sample ONT BEDs ##
 # Merging is done in two steps:
-# Step I  - split: each sample's 5mC BED is split by chromosome, keeping methylation (bedMethyl column 11, percent of valid calls that are 5mC)
+# Step-I  - split: each sample's 5mC BED is split by chromosome, keeping methylation (bedMethyl column 11, percent of valid calls that are 5mC)
 #           and coverage (bedMethyl column 10, number of valid calls)
-# Step II - merge: for each chromosome, all samples' files are merged into one methylation matrix and one coverage matrix,
+# Step-II - merge: for each chromosome, all samples' files are merged into one methylation matrix and one coverage matrix,
 #           with NA where a sample has no value at a CpG
 # Final matrices: <chrom>.mod_score.merged.matrix.tsv.gz (methylation) and <chrom>.coverage.merged.matrix.tsv.gz (coverage)
-# Step II uses one awk script, kept in ONT/scripts/: ONT_MERGE.awk
+# Step-II uses one awk script, kept in ONT/scripts/: ONT_MERGE.awk
 # WDL allows one workflow per file. To run the WDL, save each step as its own .wdl file and pass the awk script as an input
 
 version 1.0
 
 #########################################################################################
-## Step I: splitting per-sample BEDs by chromosome ##
+## Step-I: splitting per-sample BEDs by chromosome ##
 #########################################################################################
-# the original run of this workflow also included a merge task, which was replaced by Step II for the final matrices
 
 workflow ont_merge_5mc_by_chrom {
   input {
@@ -49,7 +48,7 @@ workflow ont_merge_5mc_by_chrom {
 
   output {
     # outer index = chromosome (same order as chroms), inner index = sample
-    # these paths are listed in the per-chromosome manifests used by Step II
+    # these paths are listed in the per-chromosome manifests used by Step-II
     Array[Array[File]] chrom_tsvs = chr_one_sample.chrom_tsv
   }
 }
@@ -99,13 +98,13 @@ task chr_one_sample {
 }
 
 #########################################################################################
-## Step II: merging per-chromosome files into final matrices ##
+## Step-II: merging per-chromosome files into final matrices ##
 #########################################################################################
 
 workflow ont_final_merge_5mc {
   input {
     Array[String] chroms
-    Array[File] manifests         # one per chromosome: paths to that chromosome's per-sample files from Step I
+    Array[File] manifests         # one per chromosome: paths to that chromosome's per-sample files from Step-I
     Array[String] sample_ids      # sample IDs for the header, in the same order as the files in each manifest
     String out_gs_dir             # output folder for final matrices
     File merge_awk                # ONT/scripts/ONT_MERGE.awk
