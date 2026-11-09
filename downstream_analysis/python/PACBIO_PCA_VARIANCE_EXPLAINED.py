@@ -1,5 +1,5 @@
 ## PACBIO_PCA_VARIANCE_EXPLAINED.py ##
-# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl, Step VI (variance explained)
+# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl
 # Elbow plot of the top 50 PCs; each PC's variance is shown as a percentage of the total variance of the top 50 PCs
 # Replace the bucket paths with your own
 
