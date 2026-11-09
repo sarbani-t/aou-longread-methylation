@@ -1,5 +1,5 @@
 ## PACBIO_EXTRACT_TOP-CPGS.awk ##
-# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl, Step III (extraction), task extract_matrix
+# Used in: downstream_analysis/wdl/PACBIO_PCA.wdl, Step III (extraction), task extract_matrix
 # Keeping the selected CpGs (rows) and selected samples (columns) from one chromosome's matrix
 # Input: methylation matrix; idxfile = column numbers of selected samples; coordfile = selected CpGs (chr, start, end, var)
 # Output: start, then one column per selected sample (header row holds sample names)
