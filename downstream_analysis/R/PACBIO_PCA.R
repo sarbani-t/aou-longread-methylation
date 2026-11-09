@@ -1,5 +1,5 @@
 ## PACBIO_PCA.R
-# Used in: Downstream_analysis/wdl/PACBIO_PCA.wdl, Step V (PCA), task run_pca
+# Used in: downstream_analysis/wdl/PACBIO_PCA.wdl, Step V (PCA), task run_pca
 # Top 50 PCs of the top 1M CpG matrix, computed from the sample x sample cross-product matrix
 # PC scores = eigenvectors scaled by the square roots of the eigenvalues, which is equivalent to prcomp scores
 # Input: matrix file (rows = CpGs, first column = start, other columns = samples)
