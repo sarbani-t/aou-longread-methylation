@@ -1,5 +1,5 @@
 ## MISS_ALL.awk ##
-# Used in: ONT/scripts/ONT_QC-PIPELINE.py, Step I (missingness), function run_missingness
+# Used in: ont/python/ONT_QC-PIPELINE.py, Step I (missingness), function run_missingness
 # Input: one merged methylation matrix (header + rows); output file names passed in as "cpgout" and "sampout"
 # Output:
 #   cpgout:  chr, start, end, percent of samples missing, mean methylation across non-missing samples
