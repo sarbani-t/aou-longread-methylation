@@ -1,9 +1,9 @@
 ## Merging per-sample BEDs into CpG x sample matrices (PacBio) ##
 # pb-CpG-tools writes one methylation BED per sample, but analyses need one table per chromosome with CpGs as rows and samples as columns.
 # Building that table directly from all PacBio genome-wide files is too large for one machine, so it is done in three steps:
-# Step I   - split: each sample's BED is split by chromosome into a methylation file and a coverage file, so each chromosome can be processed separately.
-# Step II  - batch merge: for each chromosome, samples are grouped into batches of 1,000 and each batch is merged into one matrix, keeping each job small.
-# Step III - final merge: for each chromosome, all batch matrices are merged into one matrix across all samples, with NA where a sample has no value at a CpG.
+# Step-I   - split: each sample's BED is split by chromosome into a methylation file and a coverage file, so each chromosome can be processed separately.
+# Step-II  - batch merge: for each chromosome, samples are grouped into batches of 1,000 and each batch is merged into one matrix, keeping each job small.
+# Step-III - final merge: for each chromosome, all batch matrices are merged into one matrix across all samples, with NA where a sample has no value at a CpG.
 # Methylation and coverage are handled in parallel at every step, generating two matching matrices per chromosome:
 # <chrom>.mod_score.merged.matrix.tsv.gz (methylation) and <chrom>.coverage.merged.matrix.tsv.gz (coverage)
 
@@ -36,6 +36,7 @@ workflow pb_split_bedgraphs {
 
   scatter (bed_gs in beds) {
     # sample ID = BED file name without the folder and the .GRCh38.combined.bed suffix
+
     String bed_file  = sub(bed_gs, "^.*/", "")
     String sample_id = sub(bed_file, "\\.GRCh38\\.combined\\.bed$", "")
 
@@ -50,6 +51,7 @@ workflow pb_split_bedgraphs {
   }
 
   # writing the list of split samples once all samples are done
+
   call write_manifest {
     input:
       sample_ids = split_one.sample_id_out,
@@ -63,6 +65,7 @@ workflow pb_split_bedgraphs {
 }
 
 # splitting one sample's BED by chromosome and metric
+
 task split_one {
   input {
     String bed_gs
@@ -76,9 +79,11 @@ task split_one {
     set -euo pipefail
 
     # copying the sample's BED into the task
+
     gsutil -u YOUR_GOOGLE_PROJECT cp "~{bed_gs}" input.bed
 
     # making one folder per chromosome for each metric
+
     mkdir -p mod_score coverage
 
     all_chroms="chr1 chr2 chr3 chr4 chr5 chr6 chr7 chr8 chr9 chr10 chr11 chr12 chr13 chr14 chr15 chr16 chr17 chr18 chr19 chr20 chr21 chr22"
@@ -115,10 +120,12 @@ task split_one {
     done
 
     # copying bedgraphs back to the bucket
+
     gsutil -u YOUR_GOOGLE_PROJECT -m cp -r mod_score "~{bedgraph_dir}/"
     gsutil -u YOUR_GOOGLE_PROJECT -m cp -r coverage  "~{bedgraph_dir}/"
 
     # marking the task as complete
+
     printf 'completed\n' > done.txt
   >>>
 
@@ -138,6 +145,7 @@ task split_one {
 }
 
 # writing the sample manifest (input to the merge step)
+
 task write_manifest {
   input {
     Array[String] sample_ids
@@ -173,7 +181,7 @@ task write_manifest {
 # Replace YOUR_GOOGLE_PROJECT with your Google billing project
 
 #########################################################################################
-## Step II: batch-level matrices per chromosome ##
+## Step-II: batch-level matrices per chromosome ##
 #########################################################################################
 
 workflow pb_gather_and_union_by_chrom {
@@ -199,6 +207,7 @@ workflow pb_gather_and_union_by_chrom {
   }
 
   # splitting the sample manifest into batches
+
   call prepare_batches {
     input:
       sample_manifest = sample_manifest,
@@ -206,6 +215,7 @@ workflow pb_gather_and_union_by_chrom {
   }
 
   # for each chromosome and each batch: copying the batch's bedgraphs, then merging them into one matrix
+
   scatter (chrom in chroms) {
 
     scatter (batch_manifest in prepare_batches.batch_manifests) {
@@ -234,7 +244,8 @@ workflow pb_gather_and_union_by_chrom {
 
   output {
     # outer index = chromosome (same order as chroms), inner index = batch
-    # these resolved paths are used to build the input for step III
+    # these resolved paths are used to build the input for step-III
+
     Array[Array[File]] modscore_batch_matrices = union_files.modscore_batch_matrix   # methylation batch matrices
     Array[Array[File]] coverage_batch_matrices = union_files.coverage_batch_matrix   # coverage batch matrices
     Array[String]      chroms_out              = chroms
@@ -242,6 +253,7 @@ workflow pb_gather_and_union_by_chrom {
 }
 
 # splitting the sample manifest into files of batch_size samples each
+
 task prepare_batches {
   input {
     File sample_manifest
@@ -268,6 +280,7 @@ task prepare_batches {
 }
 
 # copying one batch's bedgraphs for one chromosome, for both metrics
+
 task gather_batch {
   input {
     String chrom
@@ -288,6 +301,7 @@ task gather_batch {
       mkdir -p "bg_${metric}"
 
       # building the bedgraph path for each sample in the batch
+
       awk -v dir="~{bedgraph_dir}/${metric}/~{chrom}" '{print dir"/"$1".~{chrom}.bedgraph"}' \
         ~{batch_manifest} > "paths_${metric}.txt"
 
@@ -300,6 +314,7 @@ task gather_batch {
       gsutil -u YOUR_GOOGLE_PROJECT -m cp "${src_files[@]}" "bg_${metric}/"
 
       # stopping if any sample's bedgraph is missing
+
       n_expected=${n_manifest}
       n_found=$(ls "bg_${metric}" | wc -l)
       echo "${metric}: expected ${n_expected}, found ${n_found}"
@@ -328,6 +343,7 @@ task gather_batch {
 }
 
 # merging one batch's bedgraphs into a matrix with bedtools unionbedg, separately for methylation and coverage
+
 task union_files {
   input {
     String chrom
@@ -348,6 +364,7 @@ task union_files {
       local files=("$@")
 
       # header: chr, start, end, then one column per sample (<sample_id>_<metric>)
+
       printf 'chr\tstart\tend' > "header_${metric}.tsv"
       for f in "${files[@]}"; do
         bn=$(basename "${f}")
@@ -357,6 +374,7 @@ task union_files {
       printf '\n' >> "header_${metric}.tsv"
 
       # union of all CpGs in the batch; NA where a sample has no value
+
       bedtools unionbedg -filler NA -i "${files[@]}" > "body_${metric}.tsv"
 
       { cat "header_${metric}.tsv"; cat "body_${metric}.tsv"; } | \
@@ -402,6 +420,7 @@ workflow pb_merge_by_chrom {
   }
 
   # running one merge per chromosome
+
   scatter (chrom in chroms) {
     call merge_chr_batches {
       input:
@@ -422,6 +441,7 @@ workflow pb_merge_by_chrom {
 }
 
 # merging all batch matrices for one chromosome
+
 task merge_chr_batches {
   input {
     String chrom
@@ -438,6 +458,7 @@ task merge_chr_batches {
 
     # streaming merge: reading all batch matrices line by line in genomic order, writing each CpG once with values from every batch and NA for batches without that CpG
     # memory use stays constant regardless of the number of samples
+
     cat > merge.awk << 'AWKEOF'
 BEGIN {
     OFS = "\t"
@@ -447,6 +468,7 @@ BEGIN {
     }
 
     # combined header: chr, start, end, then sample columns from each batch in order
+
     out_header = "chr\tstart\tend"
     for (i = 1; i <= n; i++) {
         if ((cmd[i] | getline hdr) <= 0) {
@@ -460,6 +482,7 @@ BEGIN {
     print out_header
 
     # reading the first CpG from each batch
+
     for (i = 1; i <= n; i++) {
         if ((cmd[i] | getline line) > 0) {
             t1 = index(line, "\t")
@@ -476,6 +499,7 @@ BEGIN {
     }
 
     # writing the smallest start position across batches, then advancing those batches
+
     chrom_name = ""
     n_rows = 0
     while (1) {
@@ -507,6 +531,7 @@ BEGIN {
                 }
             } else {
                 # batch has no value at this CpG: filling its sample columns with NA
+
                 na_block = ""
                 for (k = 1; k <= ncols_per_file[i]; k++) na_block = na_block OFS "NA"
                 out_line = out_line na_block
@@ -527,16 +552,19 @@ AWKEOF
     cov_files=(~{sep=" " coverage_batches})
 
     # methylation matrix
+
     echo "Starting mod_score merge for ~{chrom}..."
     awk -f merge.awk "${ms_files[@]}" 2> ms_progress.log | gzip -c > "~{chrom}.mod_score.merged.matrix.tsv.gz"
     cat ms_progress.log
 
     # coverage matrix
+
     echo "Starting coverage merge for ~{chrom}..."
     awk -f merge.awk "${cov_files[@]}" 2> cov_progress.log | gzip -c > "~{chrom}.coverage.merged.matrix.tsv.gz"
     cat cov_progress.log
 
     # copying final matrices to the bucket
+
     gsutil -u YOUR_GOOGLE_PROJECT cp "~{chrom}.mod_score.merged.matrix.tsv.gz" "~{out_gs_dir}/~{chrom}.mod_score.merged.matrix.tsv.gz"
     gsutil -u YOUR_GOOGLE_PROJECT cp "~{chrom}.coverage.merged.matrix.tsv.gz" "~{out_gs_dir}/~{chrom}.coverage.merged.matrix.tsv.gz"
   >>>
